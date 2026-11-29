@@ -1,0 +1,156 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
+@import "tailwindcss";
+@variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Poppins", sans-serif;
+  --breakpoint-3xl: 1920px;
+  --color-primary: #1368EC;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-display);
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-color: #fcfbfc;
+    color: #0f172a;
+    max-width: 100%;
+    overflow-x: hidden;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  html.dark body {
+    background-color: #0f1117;
+    color: #e2e8f0;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+}
+
+/* ── Light components ── */
+.input-box {
+  @apply w-full min-w-0 flex justify-between items-center gap-2 sm:gap-3 text-xs sm:text-sm text-slate-900 bg-slate-100/70 rounded-lg px-3 sm:px-4 py-2.5 sm:py-3 mb-4 mt-3 border border-slate-200 outline-none transition-colors;
+}
+
+.btn-primary {
+  @apply w-full min-w-0 text-xs sm:text-sm font-semibold text-white bg-primary shadow-md shadow-blue-500/20 px-4 py-2.5 sm:p-[11px] rounded-lg my-1 hover:bg-blue-700 transition-colors duration-200 cursor-pointer;
+}
+
+.card {
+  @apply w-full min-w-0 bg-white p-4 sm:p-6 rounded-2xl shadow-md shadow-gray-100 border border-gray-200/50 transition-colors;
+}
+
+.card-btn {
+  @apply inline-flex items-center justify-center gap-2 sm:gap-3 text-[11px] sm:text-[12px] font-medium text-gray-700 hover:text-primary bg-gray-50 hover:bg-blue-50 px-3 sm:px-4 py-1.5 rounded-lg border border-gray-200/50 cursor-pointer transition-colors shrink-0;
+}
+
+.form-card {
+  @apply w-full min-w-0 bg-white p-4 sm:p-6 rounded-lg shadow-md shadow-gray-100 border border-gray-200/50 transition-colors;
+}
+
+.form-input {
+  @apply w-full min-w-0 text-xs sm:text-sm text-slate-900 outline-none bg-white border border-slate-200 px-2.5 sm:px-3 py-2.5 sm:py-3 rounded-md mt-2 placeholder:text-gray-500 transition-colors;
+}
+
+.card-btn-fill {
+  @apply inline-flex items-center justify-center gap-2 sm:gap-3 text-[11px] sm:text-[12px] font-medium text-white bg-primary hover:bg-blue-700 px-3 sm:px-4 py-1.5 rounded-lg border border-primary cursor-pointer transition-colors shrink-0;
+}
+
+.add-btn {
+  @apply w-full min-w-0 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-blue-600 whitespace-nowrap bg-blue-50 hover:bg-blue-100 border border-blue-100 rounded-lg px-3 sm:px-4 py-2 cursor-pointer transition-colors;
+}
+
+.download-btn {
+  @apply inline-flex items-center justify-center gap-2 sm:gap-3 text-xs sm:text-[13px] font-medium text-lime-900 bg-lime-100 hover:bg-lime-200/80 px-2.5 sm:px-3 py-2 rounded border border-lime-200 hover:border-lime-400 cursor-pointer transition-colors shrink-0;
+}
+
+.user-card {
+  @apply w-full min-w-0 bg-white p-3.5 sm:p-4 rounded-xl shadow-md shadow-gray-100 border border-gray-200/50 transition-colors;
+}
+
+/* ── Responsive helpers ── */
+.table-responsive {
+  @apply w-full max-w-full overflow-x-auto;
+}
+
+/* ── Dark mode overrides ── */
+html.dark .input-box {
+  background-color: #252840;
+  border-color: #2d3148;
+  color: #e2e8f0;
+}
+
+html.dark .card,
+html.dark .form-card,
+html.dark .user-card {
+  background-color: #1e2130;
+  border-color: #2d3148;
+  box-shadow: none;
+}
+
+html.dark .form-input {
+  background-color: #252840;
+  border-color: #2d3148;
+  color: #e2e8f0;
+}
+
+html.dark .form-input::placeholder {
+  color: #64748b;
+}
+
+html.dark .card-btn {
+  background-color: #252840;
+  color: #94a3b8;
+  border-color: #2d3148;
+}
+
+html.dark .card-btn:hover {
+  background-color: #1e3a5f;
+  color: #60a5fa;
+}
+
+html.dark .card-btn-fill:hover {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+
+html.dark .add-btn {
+  background-color: #1e3a5f;
+  border-color: #1e4a7a;
+  color: #60a5fa;
+}
+
+html.dark .add-btn:hover {
+  background-color: #244773;
+}
+
+html.dark .download-btn {
+  background-color: #1a2e22;
+  border-color: #284b36;
+  color: #86efac;
+}
+
+html.dark .download-btn:hover {
+  background-color: #213b2c;
+  border-color: #346347;
+}
+
+/* Layout & status helpers */
+html.dark .navbar-bg,
+html.dark .sidebar-bg,
+html.dark .task-card-bg {
+  background-color: #1e2130 !important;
+  border-color: #2d3148 !important;
+}
+
+html.dark .dark-text-primary  { color: #e2e8f0; }
+html.dark .dark-text-secondary { color: #94a3b8; }
+html.dark .dark-bg-base       { background-color: #0f1117; }
+html.dark .dark-bg-card       { background-color: #1e2130; }
+html.dark .dark-border        { border-color: #2d3148; }
