@@ -5,7 +5,7 @@ import { SIDE_MENU_DATA } from "../../utils/data";
 import { LuPencil, LuRepeat } from "react-icons/lu";
 import { useTheme } from "../../context/themeContext";
 
-const SideMenu = ({ activeMenu, onClose }) => {
+const SideMenu = ({ activeMenu, onClose, isMobileDrawer = false }) => {
   const { user, clearUser } = useContext(UserContext);
   const { isDark } = useTheme();
   const navigate = useNavigate();
@@ -23,27 +23,31 @@ const SideMenu = ({ activeMenu, onClose }) => {
 
   return (
     <aside
-      className={`w-64 max-w-[85vw] h-[calc(100vh-61px)] border-r sticky top-[61px] z-20 flex flex-col justify-between overflow-y-auto transition-colors duration-300 ${
+      className={`w-64 border-r flex flex-col justify-between transition-colors duration-300 ${
+        isMobileDrawer
+          ? "h-full overflow-y-auto"
+          : "min-h-[calc(100vh-68px)] h-full"
+      } ${
         isDark
-          ? "bg-[#1e2130] border-[#2d3148]"
+          ? "bg-[#1b1f2e] border-[#2a2f45]"
           : "bg-white border-gray-200/70"
       }`}
     >
       <div>
         {/* Profile */}
-        <div className="flex flex-col items-center justify-center mb-6 pt-5 px-4">
-          <div className="relative">
+        <div className="flex flex-col items-center justify-center mb-7 pt-7 px-4">
+          <div className="relative w-20 h-20">
             {user?.profileImageUrl ? (
               <img
                 src={user.profileImageUrl}
                 alt="profile"
-                className="w-20 h-20 rounded-full object-cover bg-slate-200 ring-2 ring-primary/20"
+                className="w-20 h-20 rounded-full object-cover bg-slate-200"
               />
             ) : (
               <div
-                className={`w-20 h-20 rounded-full flex items-center justify-center text-3xl font-bold ring-2 ring-primary/20 ${
+                className={`w-20 h-20 rounded-full flex items-center justify-center text-3xl font-bold ${
                   isDark
-                    ? "bg-[#252840] text-primary"
+                    ? "bg-[#252a40] text-primary"
                     : "bg-blue-100 text-primary"
                 }`}
               >
@@ -64,7 +68,7 @@ const SideMenu = ({ activeMenu, onClose }) => {
               isDark ? "text-white" : "text-gray-950"
             }`}
           >
-            {user?.name || "User"}
+            {user?.name || ""}
           </h5>
         </div>
 
@@ -77,13 +81,13 @@ const SideMenu = ({ activeMenu, onClose }) => {
                 type="button"
                 key={`menu_${item.path || index}`}
                 onClick={() => handleNavigate(item.path)}
-                className={`w-full flex items-center gap-3.5 text-[15px] py-3 px-4 mb-2 rounded-lg cursor-pointer transition-colors text-left ${
+                className={`w-full flex items-center gap-3.5 text-[15px] py-3 px-4 mb-2 rounded-lg cursor-pointer transition-colors ${
                   isActive
                     ? isDark
-                      ? "text-white bg-[#252840] border-r-2 border-primary font-medium"
-                      : "text-primary bg-gradient-to-r from-blue-50/70 to-blue-100/60 border-r-2 border-primary font-medium"
+                      ? "text-white bg-[#252a40] border-r-2 border-primary font-medium"
+                      : "text-primary bg-gradient-to-r from-blue-50/60 to-blue-100/60 border-r-2 border-primary font-medium"
                     : isDark
-                      ? "text-gray-400 hover:bg-[#252840]/60 hover:text-gray-100"
+                      ? "text-gray-400 hover:bg-[#252a40]/60 hover:text-gray-100"
                       : "text-gray-600 hover:bg-gray-100/80 hover:text-gray-900"
                 }`}
               >
@@ -100,13 +104,13 @@ const SideMenu = ({ activeMenu, onClose }) => {
       </div>
 
       {/* Switch profile */}
-      <div className="px-2 pt-3 pb-4 border-t border-transparent">
+      <div className="px-2 pt-4 pb-5">
         <button
           type="button"
           onClick={handleSwitchProfile}
           className={`flex items-center gap-3 text-[13px] py-2.5 px-4 rounded-lg cursor-pointer w-full transition-colors ${
             isDark
-              ? "text-gray-400 hover:text-white hover:bg-[#252840]"
+              ? "text-gray-400 hover:text-white hover:bg-[#252a40]"
               : "text-gray-500 hover:text-primary hover:bg-gray-100/80"
           }`}
         >
