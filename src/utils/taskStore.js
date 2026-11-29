@@ -1,22 +1,11 @@
 // ─── taskStore.js ───────────────────────────────────────────────
-// Multi-user Firestore "database"
+// Per-device isolated localStorage "database" using a unique deviceId
 // ────────────────────────────────────────────────────────────────
 
-import { db } from "./firebase";
-import {
-  collection,
-  doc,
-  getDocs,
-  getDoc,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  query,
-  where,
-  orderBy,
-} from "firebase/firestore";
-
+const DEVICE_ID_KEY = "tm_device_id_v1";
 const ACTIVE_USER_KEY = "tm_active_user";
+const USERS_STORAGE_KEY = "tm_users_v1";
+const TASKS_STORAGE_KEY = "tm_tasks_v1";
 
 // ── helpers ──────────────────────────────────────────────────────
 export const uuid = () =>
@@ -24,11 +13,49 @@ export const uuid = () =>
 
 const now = () => new Date().toISOString();
 
-// ── active user (localStorage) ───────────────────────────────────
+export const getDeviceId = () => {
+  let id = localStorage.getItem(DEVICE_ID_KEY);
+  if (!id) {
+    id = "dev_" + uuid();
+    localStorage.setItem(DEVICE_ID_KEY, id);
+  }
+  return id;
+};
+
+const readJson = (key, fallback) => {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(fallback) && !Array.isArray(parsed) ? fallback : parsed;
+  } catch {
+    return fallback;
+  }
+};
+
+const writeJson = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (err) {
+    console.warn("localStorage write failed:", err);
+  }
+};
+
+const getUsersList = () => readJson(USERS_STORAGE_KEY, []);
+const setUsersList = (users) => writeJson(USERS_STORAGE_KEY, users);
+
+const getTasksList = () => readJson(TASKS_STORAGE_KEY, []);
+const setTasksList = (tasks) => writeJson(TASKS_STORAGE_KEY, tasks);
+
+// ── active user (per device) ─────────────────────────────────────
 export const getActiveUserId = () =>
   localStorage.getItem(ACTIVE_USER_KEY) || null;
 
 export const setActiveUser = (userId) => {
+  if (!userId) {
+    clearActiveUser();
+    return;
+  }
   localStorage.setItem(ACTIVE_USER_KEY, userId);
 };
 
@@ -36,45 +63,63 @@ export const clearActiveUser = () => {
   localStorage.removeItem(ACTIVE_USER_KEY);
 };
 
-// ── users (Firestore) ─────────────────────────────────────────────
+// ── users (filtered by current deviceId) ─────────────────────────
 export const getAllUsers = async () => {
-  const snap = await getDocs(collection(db, "users"));
-  return snap.docs.map((d) => ({ _id: d.id, ...d.data() }));
+  const deviceId = getDeviceId();
+  return getUsersList().filter((u) => u.deviceId === deviceId);
 };
 
 export const getUser = async () => {
   const id = getActiveUserId();
   if (!id) return null;
-  const snap = await getDoc(doc(db, "users", id));
-  if (!snap.exists()) return null;
-  return { _id: snap.id, ...snap.data() };
+  const users = await getAllUsers();
+  return users.find((u) => u._id === id) || null;
 };
 
 export const createProfile = async (data) => {
-  const ref = await addDoc(collection(db, "users"), {
+  const deviceId = getDeviceId();
+  const users = getUsersList();
+  const newUser = {
+    _id: uuid(),
+    deviceId,
     name: data.name || "",
     profileImageUrl: data.profileImageUrl || "",
     createdAt: now(),
-  });
-  return { _id: ref.id, name: data.name, profileImageUrl: data.profileImageUrl || "" };
+  };
+  setUsersList([...users, newUser]);
+  return { ...newUser };
 };
 
 export const updateProfile = async (userId, data) => {
-  const ref = doc(db, "users", userId);
-  await updateDoc(ref, data);
-  const snap = await getDoc(ref);
-  return { _id: snap.id, ...snap.data() };
+  const deviceId = getDeviceId();
+  const users = getUsersList();
+  let updatedUser = null;
+
+  const nextUsers = users.map((u) => {
+    if (u._id !== userId || u.deviceId !== deviceId) return u;
+    updatedUser = { ...u, ...data };
+    return updatedUser;
+  });
+
+  setUsersList(nextUsers);
+  return updatedUser;
 };
 
 export const deleteProfile = async (userId) => {
-  const tasksSnap = await getDocs(
-    query(collection(db, "tasks"), where("userId", "==", userId))
+  const deviceId = getDeviceId();
+  const users = getUsersList().filter(
+    (u) => !(u._id === userId && u.deviceId === deviceId)
   );
-  for (const d of tasksSnap.docs) {
-    await deleteDoc(doc(db, "tasks", d.id));
+  setUsersList(users);
+
+  const remainingTasks = getTasksList().filter(
+    (t) => !(t.userId === userId && t.deviceId === deviceId)
+  );
+  setTasksList(remainingTasks);
+
+  if (getActiveUserId() === userId) {
+    clearActiveUser();
   }
-  await deleteDoc(doc(db, "users", userId));
-  if (getActiveUserId() === userId) clearActiveUser();
 };
 
 export const saveUser = async (data) => {
@@ -83,19 +128,15 @@ export const saveUser = async (data) => {
   return await updateProfile(id, data);
 };
 
-// ── tasks (Firestore) ─────────────────────────────────────────────
+// ── tasks (filtered by current deviceId + active userId) ─────────
 export const getTasks = async (statusFilter = "") => {
+  const deviceId = getDeviceId();
   const userId = getActiveUserId();
   if (!userId) return [];
 
-  const q = query(
-    collection(db, "tasks"),
-    where("userId", "==", userId),
-    orderBy("createdAt", "desc")
-  );
-
-  const snap = await getDocs(q);
-  let tasks = snap.docs.map((d) => ({ _id: d.id, ...d.data() }));
+  let tasks = getTasksList()
+    .filter((t) => t.deviceId === deviceId && t.userId === userId)
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
   if (statusFilter && statusFilter !== "All") {
     tasks = tasks.filter((t) => t.status === statusFilter);
@@ -108,15 +149,19 @@ export const getTasks = async (statusFilter = "") => {
 };
 
 export const getTaskById = async (id) => {
-  const snap = await getDoc(doc(db, "tasks", id));
-  if (!snap.exists()) return null;
-  return { _id: snap.id, ...snap.data() };
+  const deviceId = getDeviceId();
+  const tasks = getTasksList();
+  return tasks.find((t) => t._id === id && t.deviceId === deviceId) || null;
 };
 
 export const createTask = async (data, user) => {
+  const deviceId = getDeviceId();
   const userId = getActiveUserId();
+  if (!userId) return null;
 
   const newTask = {
+    _id: uuid(),
+    deviceId,
     userId,
     title: data.title || "",
     description: data.description || "",
@@ -124,7 +169,13 @@ export const createTask = async (data, user) => {
     status: "Pending",
     dueDate: data.dueDate || null,
     assignedTo: user
-      ? [{ _id: user._id, name: user.name, profileImageUrl: user.profileImageUrl || "" }]
+      ? [
+          {
+            _id: user._id,
+            name: user.name,
+            profileImageUrl: user.profileImageUrl || "",
+          },
+        ]
       : [],
     attachments: data.attachments || [],
     todoChecklist: (data.todoChecklist || []).map((item) => ({
@@ -137,24 +188,28 @@ export const createTask = async (data, user) => {
     updatedAt: now(),
   };
 
-  const ref = await addDoc(collection(db, "tasks"), newTask);
-  return { _id: ref.id, ...newTask };
+  const tasks = getTasksList();
+  setTasksList([newTask, ...tasks]);
+  return { ...newTask };
 };
 
 export const updateTask = async (id, data) => {
-  const snap = await getDoc(doc(db, "tasks", id));
-  if (!snap.exists()) return null;
-  const t = { _id: snap.id, ...snap.data() };
+  const deviceId = getDeviceId();
+  const tasks = getTasksList();
+  const existingTask = tasks.find((t) => t._id === id && t.deviceId === deviceId);
+  if (!existingTask) return null;
 
-  const todoChecklist = (data.todoChecklist || t.todoChecklist || []).map((item) => {
-    const text = typeof item === "string" ? item : item.text;
-    const existing = (t.todoChecklist || []).find((e) => e.text === text);
-    return {
-      _id: existing?._id || uuid(),
-      text,
-      completed: existing?.completed || false,
-    };
-  });
+  const todoChecklist = (data.todoChecklist || existingTask.todoChecklist || []).map(
+    (item) => {
+      const text = typeof item === "string" ? item : item.text;
+      const prev = (existingTask.todoChecklist || []).find((e) => e.text === text);
+      return {
+        _id: prev?._id || uuid(),
+        text,
+        completed: prev?.completed || false,
+      };
+    }
+  );
 
   const completedCount = todoChecklist.filter((i) => i.completed).length;
   const progress =
@@ -162,41 +217,52 @@ export const updateTask = async (id, data) => {
       ? Math.round((completedCount / todoChecklist.length) * 100)
       : 0;
 
-  const updated = {
-    title: data.title ?? t.title,
-    description: data.description ?? t.description,
-    priority: data.priority ?? t.priority,
-    status: data.status ?? t.status,
-    dueDate: data.dueDate ?? t.dueDate,
-    attachments: data.attachments ?? t.attachments,
+  const updatedTask = {
+    ...existingTask,
+    title: data.title ?? existingTask.title,
+    description: data.description ?? existingTask.description,
+    priority: data.priority ?? existingTask.priority,
+    status: data.status ?? existingTask.status,
+    dueDate: data.dueDate ?? existingTask.dueDate,
+    attachments: data.attachments ?? existingTask.attachments,
     todoChecklist,
     progress,
     updatedAt: now(),
   };
 
-  await updateDoc(doc(db, "tasks", id), updated);
-  return { ...t, ...updated };
+  setTasksList(tasks.map((t) => (t._id === id ? updatedTask : t)));
+  return { ...updatedTask };
 };
 
 export const updateTaskStatus = async (id, status) => {
-  const snap = await getDoc(doc(db, "tasks", id));
-  if (!snap.exists()) return null;
-  const t = snap.data();
+  const deviceId = getDeviceId();
+  const tasks = getTasksList();
+  const existingTask = tasks.find((t) => t._id === id && t.deviceId === deviceId);
+  if (!existingTask) return null;
 
   const todoChecklist =
     status === "Completed"
-      ? (t.todoChecklist || []).map((i) => ({ ...i, completed: true }))
-      : t.todoChecklist;
-  const progress = status === "Completed" ? 100 : t.progress;
+      ? (existingTask.todoChecklist || []).map((i) => ({ ...i, completed: true }))
+      : existingTask.todoChecklist;
+  const progress = status === "Completed" ? 100 : existingTask.progress;
 
-  const updated = { status, todoChecklist, progress, updatedAt: now() };
-  await updateDoc(doc(db, "tasks", id), updated);
-  return { _id: id, ...t, ...updated };
+  const updatedTask = {
+    ...existingTask,
+    status,
+    todoChecklist,
+    progress,
+    updatedAt: now(),
+  };
+
+  setTasksList(tasks.map((t) => (t._id === id ? updatedTask : t)));
+  return { ...updatedTask };
 };
 
 export const updateTaskChecklist = async (id, checklist) => {
-  const snap = await getDoc(doc(db, "tasks", id));
-  if (!snap.exists()) return null;
+  const deviceId = getDeviceId();
+  const tasks = getTasksList();
+  const existingTask = tasks.find((t) => t._id === id && t.deviceId === deviceId);
+  if (!existingTask) return null;
 
   const completedCount = checklist.filter((i) => i.completed).length;
   const progress =
@@ -206,13 +272,24 @@ export const updateTaskChecklist = async (id, checklist) => {
   const status =
     progress === 100 ? "Completed" : progress > 0 ? "In Progress" : "Pending";
 
-  const updated = { todoChecklist: checklist, progress, status, updatedAt: now() };
-  await updateDoc(doc(db, "tasks", id), updated);
-  return { _id: id, ...snap.data(), ...updated };
+  const updatedTask = {
+    ...existingTask,
+    todoChecklist: checklist,
+    progress,
+    status,
+    updatedAt: now(),
+  };
+
+  setTasksList(tasks.map((t) => (t._id === id ? updatedTask : t)));
+  return { ...updatedTask };
 };
 
 export const deleteTask = async (id) => {
-  await deleteDoc(doc(db, "tasks", id));
+  const deviceId = getDeviceId();
+  const tasks = getTasksList().filter(
+    (t) => !(t._id === id && t.deviceId === deviceId)
+  );
+  setTasksList(tasks);
 };
 
 // ── dashboard data ────────────────────────────────────────────────
